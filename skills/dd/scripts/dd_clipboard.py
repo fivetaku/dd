@@ -124,7 +124,7 @@ def is_wsl() -> bool:
         return True
     version = Path("/proc/version")
     try:
-        return "microsoft" in version.read_text(errors="ignore").lower()
+        return "microsoft" in version.read_text(errors="ignore", encoding="utf-8").lower()
     except OSError:
         return False
 
@@ -728,6 +728,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str]) -> int:
+    # On Windows a piped stdout uses the legacy codepage: Korean text (cp1252) or an
+    # emoji or em dash (cp949) in the clipboard would crash the print below.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     args = parse_args(argv)
     try:
         manifest = capture_clipboard(args)
